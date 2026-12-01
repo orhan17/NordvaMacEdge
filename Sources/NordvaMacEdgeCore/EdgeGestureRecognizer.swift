@@ -103,6 +103,8 @@ public struct EdgeGestureRecognizer: Sendable {
     private enum State: Equatable, Sendable {
         case idle
         case ignoring
+        /// Landed on a side edge while typing: no taps, and a slide may start only once typing stops.
+        case typing(edge: Edge, id: Int32, startTime: Double)
         case candidate(Candidate)
         case active(edge: Edge, id: Int32, last: Double)
     }
@@ -121,7 +123,7 @@ public struct EdgeGestureRecognizer: Sendable {
         switch state {
         case let .candidate(candidate): return candidate.edge != nil || candidate.corner != nil
         case .active: return true
-        case .idle, .ignoring: return false
+        case .idle, .ignoring, .typing: return false
         }
     }
 
@@ -139,6 +141,11 @@ public struct EdgeGestureRecognizer: Sendable {
         switch state {
         case .idle:
             guard let touch = touches.first else { return [] }
+            if touches.count == 1, isTyping, !isPalm(touch), touch.y < config.topBorder, let edge = edge(atX: touch.x) {
+                lastTap = nil
+                state = .typing(edge: edge, id: touch.id, startTime: time)
+                return []
+            }
             if touches.count == 1, !isTyping, !isPalm(touch), touch.y < config.topBorder {
                 let edge = edge(atX: touch.x)
                 let corner = corner(at: touch)
@@ -158,6 +165,24 @@ public struct EdgeGestureRecognizer: Sendable {
 
         case .ignoring:
             if touches.isEmpty { state = .idle }
+            return []
+
+        case let .typing(edge, id, startTime):
+            guard touches.count == 1, let touch = touches.first, touch.id == id, !isPalm(touch), !isButtonDown() else {
+                state = touches.isEmpty ? .idle : .ignoring
+                return []
+            }
+            guard !isTyping else { return [] }
+            guard self.edge(atX: touch.x) == edge else {
+                state = .ignoring
+                return []
+            }
+            // Travel made while typing is dropped, so a resting palm can't jump the level.
+            state = .candidate(Candidate(
+                edge: edge, corner: nil, bottom: false, id: id,
+                startX: touch.x, startY: touch.y, startTime: startTime,
+                anchorX: touch.x, anchorTime: time
+            ))
             return []
 
         case var .candidate(candidate):

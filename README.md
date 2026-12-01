@@ -177,6 +177,11 @@ A frame goes: trackpad → `TouchSource` → `GestureEngine` → `EdgeGestureRec
   fingertips are 6.6-9.2) and from thumbs brushing the top border while typing, which once added
   up to a corner double-tap. Now contacts longer than 11 are ignored, touches that land on the
   very top border are ignored, and nothing starts within 0.5 s of a key press (with Accessibility access).
+- **Typing quiets the trackpad, holding a key does not.** The first version dropped any touch
+  that landed within 0.5 s of a key press until the finger lifted, and key repeat kept that
+  window open, so the edges were dead while a key was held. Now key repeat and shortcuts with
+  Command or Control don't count, and a finger that lands on a side edge while typing waits:
+  once typing stops it can still slide, counting from where it is then. It never taps.
 - **The app switcher needs a slow slide.** People often start moving the pointer from
   the bottom of the trackpad, so a fast move there is treated as the pointer. Speed is
   measured from the moment the finger starts moving, not from the touch: "put the finger

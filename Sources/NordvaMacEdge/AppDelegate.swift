@@ -76,7 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         // Global key events arrive only with Accessibility access; without it this stays silent.
-        keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak engine] _ in
+        // A held key or a shortcut is not typing, so only fresh presses of plain keys count.
+        keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak engine] event in
+            guard !event.isARepeat, event.modifierFlags.isDisjoint(with: [.command, .control]) else { return }
             engine?.noteKeyPress()
         }
 

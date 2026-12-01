@@ -83,6 +83,45 @@ private func finger(_ x: Double, _ y: Double, id: Int32 = 1, axis: Double = 0) -
     #expect(d.frames([finger(0.97, 0.3), finger(0.97, 0.4), []]).first == .began(.right))
 }
 
+@Test func slideStartsOnceTypingStops() {
+    var d = Driver()
+    d.typing = true
+    #expect(d.frames([finger(0.97, 0.3), finger(0.97, 0.4)]).isEmpty)
+    #expect(d.holdsPointer == false)
+    d.typing = false
+    // The travel made while typing is dropped: the slide counts from where the finger is now.
+    #expect(d.frame(finger(0.97, 0.42)).isEmpty)
+    let events = d.frames([finger(0.97, 0.47), finger(0.97, 0.5)])
+    #expect(events.first == .began(.right))
+    #expect(abs(totalDelta(events) - 0.08) < 1e-9)
+}
+
+@Test func touchesThatLandWhileTypingNeverTap() {
+    var d = Driver()
+    d.typing = true
+    #expect(d.tap(0.05, 0.95).isEmpty)
+    d.typing = false
+    #expect(d.tap(0.05, 0.95, after: 0.1) == [.tapped(.topLeft)])
+}
+
+@Test func fingerThatLeftTheEdgeWhileTypingIsThePointer() {
+    var d = Driver()
+    d.typing = true
+    _ = d.frames([finger(0.97, 0.3), finger(0.6, 0.3)])
+    d.typing = false
+    #expect(d.frames([finger(0.6, 0.35), finger(0.6, 0.5), []]).isEmpty)
+}
+
+@Test func bottomEdgeStaysQuietWhileTyping() {
+    var config = instantSideSlides()
+    config.bottomEdgeEnabled = true
+    var d = Driver(recognizer: EdgeGestureRecognizer(config: config))
+    d.typing = true
+    _ = d.frame(finger(0.5, 0.05))
+    d.typing = false
+    #expect(d.frames([finger(0.52, 0.05), finger(0.54, 0.05), finger(0.56, 0.05), []]).isEmpty)
+}
+
 private func totalDelta(_ events: [GestureEvent]) -> Double {
     events.reduce(0) { sum, event in
         if case let .moved(_, delta) = event { return sum + delta }
